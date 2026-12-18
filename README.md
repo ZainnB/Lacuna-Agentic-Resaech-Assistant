@@ -3,7 +3,7 @@
 An agentic research assistant for literature reviews and research gaps in computer vision and ML.
 It builds a scholarly knowledge graph from papers, and **every claim it makes is measured**. The
 full design is in [docs/blueprint.md](docs/blueprint.md); what is being built now is in
-[docs/plan.md](docs/plan.md). It costs $0 to run: free-tier APIs only, with paid models disabled in code.
+[docs/plan.md](docs/plan.md); the steps left in Phase 2 are in [docs/walkthrough.md](docs/walkthrough.md). It costs $0 to run: free-tier APIs only, with paid models disabled in code.
 
 ## What works today (Phases 0–2)
 
@@ -40,7 +40,7 @@ nothing published after the survey may be retrieved. Macro average over the five
 | keyword search | 0.029 | 0.032 | 0.036 |
 | + citation snowball | **0.064** | **0.103** | **0.170** |
 
-Citation snowballing finds 4–5× more of what a survey author cited than keyword search does. The
+Citation snowballing finds more of what a survey author cited than keyword search does: 2.2× at k=50, 3.2× at k=100 and 4.7× at k=200. The
 absolute numbers are low, and two failure modes explain most of it:
 
 - **Plain-language queries drift.** For the video-understanding survey, the query about "emotions,
@@ -114,5 +114,5 @@ src/lacuna/   settings, db, cache, ratelimit, models, cli   shared foundation
   mcp_server/ MCP tools and workflow prompts for Claude Code / Desktop
   deepread/   full-text, table and figure QA (formerly FAMM-RAG)
   evals/      E1 (survey recall), E3 (extraction), E6 (deep read)
-docs/         blueprint, plan, decisions log, API notes
+docs/         blueprint, plan, walkthrough, learnings, decisions log, API notes
 ```
