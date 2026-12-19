@@ -12,3 +12,4 @@ data/pages.jsonl
 data/chunks.jsonl
 evals/results/*
 !evals/results/.gitkeep
+_transfer/

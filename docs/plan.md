@@ -1,6 +1,7 @@
 # Plan — first usable phase (blueprint Phase 0 + Phase 1)
 
-Status as of 2026-11-14: **Phase 1 done; Phase 0 done except the deepread answer baseline, which is blocked on two free keys.** `[~]` = partly done. The vision is `blueprint.md`; this is what is being built right now.
+Status as of 2026-12-18: **Phases 0 and 1 done. Phase 2 built; it closes when the E3 hand labels are
+scored (see [walkthrough.md](walkthrough.md)).** `[~]` = partly done. The vision is `blueprint.md`; this is what is being built right now.
 
 ## What "done" means
 
@@ -24,9 +25,8 @@ call raises `SpendStageError`.
 - [x] `complete_json(chain=["anthropic/..."])` raises `SpendStageError` at `SPEND_STAGE=0`.
 - [x] Deepread lives in `src/lacuna/deepread/`, its tests pass, `lacuna deepread build` rebuilds
       the index into the new database.
-- [~] Deepread generator re-frozen (decision logged) and the **retrieval** baseline written to
-      `evals/results/`. The free-tier **answer** baseline runs as soon as `GROQ_API_KEY` and
-      `GEMINI_API_KEY` exist in `.env` (blocked on the user until then).
+- [x] Deepread generator re-frozen (decision logged) and the **retrieval** baseline written to
+      `evals/results/`. The free-tier **answer** baseline ran on 2026-11-14 (see Phase 2 results).
 - [x] `docker compose up -d --wait` brings up Postgres+pgvector and Neo4j; CI runs lint + unit tests.
 
 ## Phase 1 — Ingestion, citation graph, E1. Done when
@@ -56,10 +56,7 @@ contract) was written first so every agent codes against the same interfaces. Ag
 
 ## What the user provides
 
-Free keys in `.env` (see `.env.example`): `OPENALEX_API_KEY` (needed for scout and E1 at full
-speed; without it OpenAlex allows $0.10/day), `S2_API_KEY` (optional; arrives by email), and
-`GROQ_API_KEY` + `GEMINI_API_KEY` (needed only for the deepread answer baseline). Optional: Ollama
-as a local fallback.
+Free keys in `.env`; which key unlocks what is in the README's Setup table.
 
 ## Known limits of this phase
 
@@ -153,9 +150,6 @@ comparing raw spellings instead of canonical names.
 
 ## Next
 
-1. **User:** approve the `lacuna` server in Claude Code and run a real topic (`/mcp`, then the
-   `scout_topic` prompt). That is the Phase 2 personal-MVP check and Stage 2 trigger 1.
-2. **User:** label the 24 templates in `evals/datasets/e3/todo/` (about an hour), then
-   `uv run lacuna evals e3 --split tuning` to tune the resolver threshold and prompt, and
-   `--split reporting` once for the number.
-3. Phase 3: gap detectors + E2, rule-based router, deep-read integration.
+1. **User:** first real topic run through MCP on 2026-12-18 (`t_7905faf69b`). Judge it, label E3,
+   tune, then report once. The steps are in [walkthrough.md](walkthrough.md).
+2. Phase 3: gap detectors + E2, rule-based router, deep-read integration.

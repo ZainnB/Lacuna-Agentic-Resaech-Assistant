@@ -359,9 +359,8 @@ and hashed into each result's filename.
 ## Phase 3 — what we build next, and what to learn first
 
 Goal (blueprint section 13): **evidence-backed research gaps**, a router that sends each question to
-the right engine, and the first end-to-end multi-hop evals. Two prerequisites sit with you: approve
-the MCP server in Claude Code and run a real topic, and hand-label the 24 E3 templates so extraction
-gets a real F1.
+the right engine, and the first end-to-end multi-hop evals. The prerequisites (judge a real scout
+run, label E3) are step by step in [walkthrough.md](walkthrough.md).
 
 ### 3a. Close E3: tune and report honestly
 

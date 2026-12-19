@@ -3,7 +3,7 @@
 An agentic research assistant for literature reviews and research gaps in computer vision and ML.
 It builds a scholarly knowledge graph from papers, and **every claim it makes is measured**. The
 full design is in [docs/blueprint.md](docs/blueprint.md); what is being built now is in
-[docs/plan.md](docs/plan.md). It costs $0 to run: free-tier APIs only, with paid models disabled in code.
+[docs/plan.md](docs/plan.md); the steps left in Phase 2 are in [docs/walkthrough.md](docs/walkthrough.md). It costs $0 to run: free-tier APIs only, with paid models disabled in code.
 
 ## What works today (Phases 0–2)
 
@@ -114,5 +114,5 @@ src/lacuna/   settings, db, cache, ratelimit, models, cli   shared foundation
   mcp_server/ MCP tools and workflow prompts for Claude Code / Desktop
   deepread/   full-text, table and figure QA (formerly FAMM-RAG)
   evals/      E1 (survey recall), E3 (extraction), E6 (deep read)
-docs/         blueprint, plan, decisions log, API notes
+docs/         blueprint, plan, walkthrough, learnings, decisions log, API notes
 ```

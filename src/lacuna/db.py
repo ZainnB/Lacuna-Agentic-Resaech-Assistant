@@ -185,7 +185,10 @@ LEDGER_KEYS = {"provider_usage": ("day", "provider", "model"), "api_usage": ("da
 
 
 def connect(dsn: str | None = None) -> psycopg.Connection:
-    return psycopg.connect(dsn or get_settings().postgres_dsn, autocommit=True, row_factory=dict_row)
+    # connect_timeout: on Windows a closed localhost port can hang instead of refusing.
+    return psycopg.connect(
+        dsn or get_settings().postgres_dsn, autocommit=True, row_factory=dict_row, connect_timeout=5
+    )
 
 
 def migrate(conn: psycopg.Connection) -> None:
