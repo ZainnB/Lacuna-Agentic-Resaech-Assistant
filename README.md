@@ -40,7 +40,7 @@ nothing published after the survey may be retrieved. Macro average over the five
 | keyword search | 0.029 | 0.032 | 0.036 |
 | + citation snowball | **0.064** | **0.103** | **0.170** |
 
-Citation snowballing finds 4–5× more of what a survey author cited than keyword search does. The
+Citation snowballing finds more of what a survey author cited than keyword search does: 2.2× at k=50, 3.2× at k=100 and 4.7× at k=200. The
 absolute numbers are low, and two failure modes explain most of it:
 
 - **Plain-language queries drift.** For the video-understanding survey, the query about "emotions,
