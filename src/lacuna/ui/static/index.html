@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lacuna inspector</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #fff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e3e3de; --accent: #2f5fd0;
+    --seed: #2f5fd0; --ref: #c2410c; --cite: #15803d; --Method: #7c3aed; --Dataset: #0e7490;
+    --Task: #b45309; --Metric: #be185d; --bad: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141413; --panel: #1e1e1c; --ink: #ecebe6; --muted: #9a9a93; --line: #34342f; --accent: #7ea2ff;
+            --seed: #7ea2ff; --ref: #fb923c; --cite: #4ade80; --Method: #a78bfa; --Dataset: #22d3ee;
+            --Task: #fbbf24; --Metric: #f472b6; --bad: #f87171; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 18px; padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 16px; margin: 0; }
+  nav button { background: none; border: 0; padding: 6px 10px; color: var(--muted); cursor: pointer; font: inherit; border-radius: 6px; }
+  nav button.on { color: var(--ink); background: var(--bg); font-weight: 600; }
+  select, input, button.act { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
+  button.act { cursor: pointer; background: var(--accent); color: #fff; border-color: var(--accent); }
+  main { padding: 18px 20px; max-width: 1400px; margin: 0 auto; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: stretch; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .stat { min-width: 120px; }
+  .stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 12px; }
+  h2 { font-size: 15px; margin: 18px 0 8px; }
+  table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--bg); position: sticky; top: 49px; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: var(--bg); }
+  .pill { display: inline-block; padding: 1px 7px; border-radius: 99px; font-size: 11px; color: #fff; }
+  .seed { background: var(--seed); } .snowball_ref { background: var(--ref); } .snowball_cite { background: var(--cite); }
+  .muted { color: var(--muted); } .err { color: var(--bad); }
+  .funnel { display: flex; gap: 0; align-items: stretch; }
+  .funnel div { flex: 1; padding: 8px 10px; border: 1px solid var(--line); background: var(--panel); margin-right: -1px; }
+  .funnel b { display: block; font-size: 20px; }
+  .chunk { white-space: pre-wrap; font-size: 13px; }
+  .bar { height: 6px; background: var(--accent); border-radius: 3px; }
+  #drawer { position: fixed; top: 0; right: 0; width: min(620px, 100%); height: 100%; background: var(--panel); border-left: 1px solid var(--line); overflow: auto; padding: 16px 18px; transform: translateX(100%); transition: transform .15s; z-index: 10; box-shadow: -8px 0 24px rgba(0,0,0,.12); }
+  #drawer.open { transform: none; }
+  #drawer .x { float: right; }
+  svg { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; width: 100%; height: 680px; }
+  .legend span { margin-right: 12px; font-size: 12px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .md table { margin: 8px 0; } .md h1 { font-size: 17px; } .md h2 { font-size: 15px; }
+  details summary { cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lacuna inspector</h1>
+  <nav id="tabs"></nav>
+  <span style="flex:1"></span>
+  <label class="muted">topic <select id="topicSel"></select></label>
+</header>
+<main id="view"></main>
+<aside id="drawer"></aside>
+
+<script>
+const TABS = { overview: "Overview", topic: "Ranked papers", retrieval: "Retrieval", graph: "Graph", evals: "Evals" };
+const S = { tab: "overview", topic: null, topics: [] };
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n, d = 3) => (n == null ? "" : typeof n === "number" && !Number.isInteger(n) ? n.toFixed(d) : n);
+async function api(path) {
+  const r = await fetch(path);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+function tabs() {
+  $("#tabs").innerHTML = Object.entries(TABS)
+    .map(([k, v]) => `<button class="${k === S.tab ? "on" : ""}" onclick="go('${k}')">${v}</button>`).join("");
+}
+function go(tab) { S.tab = tab; location.hash = tab; tabs(); render(); }
+const role = (r) => `<span class="pill ${esc(r)}">${esc(r)}</span>`;
+const stat = (n, label) => `<div class="card stat"><b>${esc(n ?? "–")}</b><span>${esc(label)}</span></div>`;
+function table(cols, rows, onclick) {
+  return `<table><tr>${cols.map((c) => `<th>${c[0]}</th>`).join("")}</tr>${rows
+    .map((r, i) => `<tr ${onclick ? `class="click" onclick="${onclick(r, i)}"` : ""}>${cols
+      .map((c) => `<td class="${c[2] || ""}">${c[1](r)}</td>`).join("")}</tr>`).join("")}</table>`;
+}
+
+async function render() {
+  const v = $("#view");
+  v.innerHTML = `<p class="muted">loading…</p>`;
+  try { await VIEWS[S.tab](v); } catch (e) { v.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+const VIEWS = {
+  async overview(v) {
+    const o = await api("/api/overview");
+    const r = o.rows, g = o.graph;
+    v.innerHTML = `
+      <h2>Postgres</h2><div class="row">${Object.entries(r).map(([k, n]) => stat(n, k)).join("")}</div>
+      <h2>Chunks</h2><div class="row">${o.chunks.map((c) => stat(c.n, `${c.kind} chunks · ${c.papers} papers`)).join("") || '<span class="muted">none</span>'}</div>
+      <h2>Neo4j ${o.graph_error ? `<span class="err">${esc(o.graph_error)}</span>` : ""}</h2>
+      <div class="row">${Object.entries(g.nodes).map(([k, n]) => stat(n, k)).join("")}</div>
+      <div class="row" style="margin-top:10px">${Object.entries(g.relationships).map(([k, n]) => stat(n, k)).join("")}</div>
+      <h2>Topics</h2>${table([["topic", (t) => `<code>${esc(t.topic_id)}</code>`], ["question", (t) => esc(t.question)],
+        ["papers", (t) => t.n_papers, "n"], ["approved", (t) => t.n_approved, "n"], ["created", (t) => esc((t.created_at || "").slice(0, 16))]],
+        S.topics, (t) => `pick('${esc(t.topic_id)}')`)}
+      <div class="row" style="margin-top:6px">
+        <div style="flex:1"><h2>Paper-API spend (recent days)</h2>${table([["day", (x) => esc(x.day)], ["source", (x) => esc(x.source)], ["calls", (x) => x.calls, "n"], ["$", (x) => fmt(x.cost_usd, 4), "n"]], o.api_usage)}</div>
+        <div style="flex:1.4"><h2>LLM calls (recent days)</h2>${table([["day", (x) => esc(x.day)], ["provider", (x) => esc(x.provider)], ["model", (x) => esc(x.model)], ["calls", (x) => x.calls, "n"], ["errors", (x) => x.errors, "n"], ["429", (x) => x.rate_limited, "n"], ["invalid", (x) => x.schema_failures, "n"]], o.llm_usage)}</div>
+      </div>`;
+  },
+
+  async topic(v) {
+    if (!S.topic) return (v.innerHTML = `<p class="muted">No topic yet. Run a scout first.</p>`);
+    const t = await api(`/api/topic?id=${encodeURIComponent(S.topic)}`);
+    const f = t.funnel;
+    v.innerHTML = `
+      <h2>${esc(t.question)} <span class="muted">· ${esc(t.topic_id)}</span></h2>
+      <p class="muted">config: <code>${esc(JSON.stringify(t.config))}</code></p>
+      <div class="funnel">
+        <div><b>${f.papers}</b>in the set<br><span class="muted">${Object.entries(f.by_role).map(([k, n]) => `${esc(k)} ${n}`).join(" · ")}</span></div>
+        <div><b>${f.with_abstract_chunk}</b>abstract chunked</div>
+        <div><b>${f.approved}</b>approved for full text</div>
+        <div><b>${f.with_fulltext}</b>full text chunked</div>
+        <div><b>${f.with_extraction}</b>have extracted entities</div>
+      </div>
+      ${t.graph_error ? `<p class="err">graph: ${esc(t.graph_error)}</p>` : ""}
+      <h2>Ranked set <span class="muted">(click a row for chunks and extraction)</span></h2>
+      ${table([
+        ["rank", (p) => p.rank, "n"], ["role", (p) => role(p.role)], ["score", (p) => fmt(p.score), "n"],
+        ["title", (p) => `${esc(p.title)}<br><span class="muted">${esc(p.reason || "")}</span>`],
+        ["year", (p) => p.year ?? "", "n"], ["citations", (p) => p.citation_count ?? "", "n"],
+        ["cites in set", (p) => p.cites_in_set, "n"], ["arXiv", (p) => (p.arxiv_id ? "✓" : "")],
+        ["chunks", (p) => `${p.abs_chunks}+${p.full_chunks}`, "n"], ["approved", (p) => (p.approved ? "✓" : "")],
+        ["entities", (p) => p.entities || "", "n"],
+      ], t.papers, (p) => `openPaper('${esc(p.paper_id)}')`)}`;
+  },
+
+  async retrieval(v) {
+    v.innerHTML = `
+      <h2>Chunk retrieval</h2>
+      <p class="muted">The same cosine search over bge embeddings that the MCP <code>ask</code> tool uses, limited to the selected topic.
+      Local and free; the first query loads the embedding model (a few seconds). Results are not recorded as served.</p>
+      <form id="sf" class="row" style="align-items:center">
+        <input id="q" style="flex:1;min-width:260px" placeholder="e.g. token pruning for vision transformers" value="${esc(S.lastQ || "")}">
+        <label class="muted">k <input id="k" type="number" min="1" max="50" value="${S.lastK || 10}" style="width:64px"></label>
+        <label class="muted"><input id="all" type="checkbox" ${S.allTopics ? "checked" : ""}> all topics</label>
+        <button class="act">Search</button>
+      </form><div id="res"></div>`;
+    $("#sf").onsubmit = async (e) => {
+      e.preventDefault();
+      S.lastQ = $("#q").value; S.lastK = $("#k").value; S.allTopics = $("#all").checked;
+      const topic = S.allTopics ? "" : S.topic || "";
+      $("#res").innerHTML = `<p class="muted">searching…</p>`;
+      try {
+        const rows = await api(`/api/search?q=${encodeURIComponent(S.lastQ)}&k=${S.lastK}&topic=${encodeURIComponent(topic)}`);
+        const max = Math.max(...rows.map((r) => r.score), 1e-9);
+        $("#res").innerHTML = rows.length ? table([
+          ["rank", (r) => r.rank, "n"],
+          ["score", (r) => `${fmt(r.score)}<div class="bar" style="width:${Math.round((r.score / max) * 100)}%"></div>`, "n"],
+          ["chunk", (r) => `<code>${esc(r.chunk_id)}</code><br><span class="muted">${esc(r.kind)}${r.page ? " · p." + r.page : ""}</span>`],
+          ["paper", (r) => esc(r.title)],
+          ["text", (r) => `<details><summary>${esc(r.text.slice(0, 160))}…</summary><div class="chunk">${esc(r.text)}</div></details>`],
+        ], rows) : `<p class="muted">No chunks. Index the topic first: <code>uv run lacuna papers index ${esc(S.topic)}</code></p>`;
+      } catch (err) { $("#res").innerHTML = `<p class="err">${esc(err.message)}</p>`; }
+    };
+    if (S.lastQ) $("#sf").requestSubmit();
+  },
+
+  async graph(v) {
+    if (!S.topic) return (v.innerHTML = `<p class="muted">No topic yet.</p>`);
+    const g = await api(`/api/graph?topic=${encodeURIComponent(S.topic)}`);
+    v.innerHTML = `
+      <div class="row" style="align-items:center;justify-content:space-between">
+        <div class="legend">
+          <span><i class="dot" style="background:var(--seed)"></i>seed</span>
+          <span><i class="dot" style="background:var(--ref)"></i>snowball_ref</span>
+          <span><i class="dot" style="background:var(--cite)"></i>snowball_cite</span>
+          ${["Method", "Dataset", "Task", "Metric"].map((k) => `<span><i class="dot" style="background:var(--${k});border-radius:2px"></i>${k}</span>`).join("")}
+        </div>
+        <div class="muted">
+          <label><input type="checkbox" id="showEnt" checked> entities</label>
+          <label><input type="checkbox" id="showCite" checked> citations</label>
+          · bigger circle = higher rank · click a paper for details
+        </div>
+      </div>
+      ${g.graph_error ? `<p class="err">entities unavailable: ${esc(g.graph_error)}</p>` : ""}
+      <svg id="svg" viewBox="0 0 1200 680"></svg>
+      <p class="muted">${g.nodes.filter((n) => n.kind === "Paper").length} papers · ${g.edges.filter((e) => e.rel === "CITES").length} in-set citations ·
+      ${g.nodes.filter((n) => n.kind !== "Paper").length} entities · ${g.edges.filter((e) => e.rel !== "CITES").length} entity edges</p>`;
+    const draw = () => drawGraph(g, $("#showEnt").checked, $("#showCite").checked);
+    $("#showEnt").onchange = draw; $("#showCite").onchange = draw;
+    draw();
+  },
+
+  async evals(v) {
+    const files = await api("/api/evals");
+    v.innerHTML = `<div class="row"><div style="min-width:260px">${table([["result file", (f) => esc(f.name)]], files, (f) => `openEval('${esc(f.name)}')`)}</div>
+      <div id="md" class="card md" style="flex:1;min-width:400px"><span class="muted">Pick a result file.</span></div></div>`;
+  },
+};
+
+// ---- graph: a small force layout, no library
+function drawGraph(g, showEnt, showCite) {
+  const W = 1200, H = 680;
+  const nodes = g.nodes.filter((n) => showEnt || n.kind === "Paper").map((n) => ({ ...n }));
+  const idx = new Map(nodes.map((n, i) => [n.id, i]));
+  const edges = g.edges.filter((e) => idx.has(e.source) && idx.has(e.target) && (showCite || e.rel !== "CITES"));
+  const maxRank = Math.max(...nodes.map((n) => n.rank || 0), 1);
+  nodes.forEach((n, i) => {
+    const a = (i / nodes.length) * Math.PI * 2;
+    n.x = W / 2 + Math.cos(a) * (n.kind === "Paper" ? 200 : 300); n.y = H / 2 + Math.sin(a) * (n.kind === "Paper" ? 200 : 280);
+    n.r = n.kind === "Paper" ? 5 + 9 * (1 - ((n.rank || maxRank) - 1) / maxRank) : 4;
+  });
+  for (let it = 0; it < 320; it++) {
+    const t = 1 - it / 320;
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j]; let dx = a.x - b.x, dy = a.y - b.y; const d2 = dx * dx + dy * dy + 0.01;
+      const f = (900 / d2) * t; a.x += dx * f; a.y += dy * f; b.x -= dx * f; b.y -= dy * f;
+    }
+    for (const e of edges) {
+      const a = nodes[idx.get(e.source)], b = nodes[idx.get(e.target)];
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) + 0.01, f = ((d - 70) / d) * 0.04 * t;
+      a.x += dx * f; a.y += dy * f; b.x -= dx * f; b.y -= dy * f;
+    }
+    for (const n of nodes) { n.x += (W / 2 - n.x) * 0.01; n.y += (H / 2 - n.y) * 0.01;
+      n.x = Math.max(12, Math.min(W - 12, n.x)); n.y = Math.max(12, Math.min(H - 12, n.y)); }
+  }
+  const color = (n) => n.kind === "Paper" ? `var(--${n.role === "seed" ? "seed" : n.role === "snowball_ref" ? "ref" : "cite"})` : `var(--${n.kind})`;
+  const lines = edges.map((e) => { const a = nodes[idx.get(e.source)], b = nodes[idx.get(e.target)];
+    return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${e.rel === "CITES" ? "var(--muted)" : "var(--line)"}" stroke-opacity="${e.rel === "CITES" ? 0.55 : 0.9}"/>`; }).join("");
+  const dots = nodes.map((n) => n.kind === "Paper"
+    ? `<g style="cursor:pointer" onclick="openPaper('${esc(n.id)}')"><circle cx="${n.x}" cy="${n.y}" r="${n.r}" fill="${color(n)}"><title>#${n.rank} ${esc(n.label)} (${n.year ?? ""})</title></circle>
+       ${n.rank <= 12 ? `<text x="${n.x + n.r + 3}" y="${n.y + 4}" font-size="10" fill="var(--ink)">${n.rank}. ${esc((n.label || "").slice(0, 28))}</text>` : ""}</g>`
+    : `<rect x="${n.x - 4}" y="${n.y - 4}" width="8" height="8" fill="${color(n)}"><title>${esc(n.kind)}: ${esc(n.label)}</title></rect>`).join("");
+  $("#svg").innerHTML = lines + dots;
+}
+
+// ---- paper drawer
+async function openPaper(id) {
+  const d = $("#drawer");
+  d.classList.add("open"); d.innerHTML = `<p class="muted">loading…</p>`;
+  try {
+    const p = await api(`/api/paper?id=${encodeURIComponent(id)}`);
+    const x = p.extraction;
+    const list = (title, rows, f) => rows && rows.length ? `<h2>${title}</h2><ul>${rows.map((r) => `<li>${f(r)}</li>`).join("")}</ul>` : "";
+    const cite = (c) => c ? ` <span class="muted"><code>${esc(c)}</code></span>` : "";
+    d.innerHTML = `<button class="act x" onclick="$('#drawer').classList.remove('open')">close</button>
+      <h2 style="margin-top:0">${esc(p.title)}</h2>
+      <p class="muted">${esc(p.paper_id)} · ${esc(p.year)} · ${esc(p.venue || "")} · ${esc(p.citation_count)} citations · ${p.n_references} references ·
+      status ${esc(p.ingest_status)} ${p.arxiv_id ? `· <a href="https://arxiv.org/abs/${esc(p.arxiv_id)}" target="_blank">arXiv ${esc(p.arxiv_id)}</a>` : ""}</p>
+      ${p.topics.map((t) => `<p>${role(t.role)} rank ${t.rank} in <code>${esc(t.topic_id)}</code>, score ${fmt(t.score)}${t.approved ? " · approved" : ""}<br><span class="muted">${esc(t.reason || "")}</span></p>`).join("")}
+      ${p.graph_error ? `<p class="err">graph: ${esc(p.graph_error)}</p>` : ""}
+      ${x ? list("Methods", x.methods, (m) => `${esc(m.name)}${m.variant ? ` <span class="muted">(${esc(m.variant)})</span>` : ""} · ${esc(m.role || "")}${cite(m.chunk_id)}`)
+        + list("Datasets", x.datasets, (m) => esc(m.name))
+        + list("Tasks", x.tasks, (m) => esc(m.name))
+        + list("Results", x.results, (m) => `${esc(m.metric)} = ${esc(m.value)} · ${esc(m.method)} on ${esc(m.dataset)}${cite(m.chunk_id)}`)
+        + list("Limitations", x.limitations, (m) => `${esc(m.text)}${cite(m.chunk_id)}`) : ""}
+      ${x && !x.methods.length && !x.datasets.length && !x.tasks.length ? `<p class="muted">Nothing extracted for this paper yet.</p>` : ""}
+      <h2>Chunks (${p.chunks.length})</h2>
+      ${p.chunks.map((c) => `<details ${c.kind === "abstract" ? "open" : ""}><summary><code>${esc(c.chunk_id)}</code> <span class="muted">${esc(c.kind)}${c.page ? " · p." + c.page : ""}${c.section ? " · " + esc(c.section) : ""}</span></summary><div class="chunk">${esc(c.text)}</div></details>`).join("") || `<p class="muted">No chunks.</p>`}`;
+  } catch (e) { d.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+// ---- eval markdown: headings, tables, paragraphs
+async function openEval(name) {
+  const r = await api(`/api/eval?name=${encodeURIComponent(name)}`);
+  const out = []; let tbl = null;
+  for (const line of r.markdown.split("\n")) {
+    if (line.trim().startsWith("|")) {
+      const cells = line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      if (cells.every((c) => /^:?-+:?$/.test(c))) continue;
+      (tbl ||= []).push(cells); continue;
+    }
+    if (tbl) { out.push(`<table>${tbl.map((r, i) => `<tr>${r.map((c) => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join("")}</tr>`).join("")}</table>`); tbl = null; }
+    const h = line.match(/^(#{1,3})\s+(.*)/);
+    out.push(h ? `<h${h[1].length}>${esc(h[2])}</h${h[1].length}>` : line.trim() ? `<p>${esc(line)}</p>` : "");
+  }
+  if (tbl) out.push(`<table>${tbl.map((r, i) => `<tr>${r.map((c) => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join("")}</tr>`).join("")}</table>`);
+  $("#md").innerHTML = out.join("");
+}
+
+function pick(id) { S.topic = id; $("#topicSel").value = id; go("topic"); }
+
+(async function init() {
+  S.tab = TABS[location.hash.slice(1)] ? location.hash.slice(1) : "overview";
+  try { S.topics = await api("/api/topics"); } catch (e) { S.topics = []; }
+  S.topic = S.topics[0]?.topic_id || null;
+  $("#topicSel").innerHTML = S.topics.map((t) => `<option value="${esc(t.topic_id)}">${esc(t.question.slice(0, 60))}</option>`).join("");
+  $("#topicSel").onchange = (e) => { S.topic = e.target.value; render(); };
+  tabs(); render();
+})();
+</script>
+</body>
+</html>

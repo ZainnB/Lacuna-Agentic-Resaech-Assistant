@@ -14,6 +14,7 @@ uv run lacuna graph topic <topic_id>        # printed by scout
 uv run lacuna evals e1                      # survey recall
 uv run lacuna deepread eval --retrieval-only
 uv run lacuna papers index <topic_id> && uv run lacuna extract topic <topic_id>   # Phase 2
+uv run lacuna ui                            # read-only inspector: http://127.0.0.1:8765
 ```
 
 **From Claude Code (Mode A, $0 to the project):** the repo ships `.mcp.json`, so opening Claude Code

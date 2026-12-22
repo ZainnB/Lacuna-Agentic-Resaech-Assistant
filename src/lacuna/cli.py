@@ -17,6 +17,7 @@ SUBCOMMAND_MODULES = [
     "lacuna.mcp_server.cli",
     "lacuna.evals.cli",
     "lacuna.deepread.cli",
+    "lacuna.ui.cli",
 ]
 
 

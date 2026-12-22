@@ -272,3 +272,14 @@ E3 compares names after the same variant split (methods only) and seed-alias map
 uses, without the database or embeddings. **Why.** A score must not depend on what `entities` holds
 at run time; the first version compared raw spellings, so "ViT-B/16" never matched a gold "ViT".
 **Given up.** Credit for similarity merges that only the embedding step would make.
+
+## 2026-12-22 — A read-only local inspector before the Phase 4 web app
+
+`lacuna ui` serves one HTML page and a JSON API on 127.0.0.1 with the standard library only
+(`http.server`, vanilla JS, a hand-written force layout). It shows topics, the ranked set with role,
+score and reason, the pipeline funnel, chunk retrieval with rank and score, the paper/entity graph,
+per-paper chunks and extractions, usage ledgers and eval result files. It calls no paper API and no
+LLM, and its chunk search passes `record_served=False`, so browsing never widens what an MCP host may
+cite. **Why.** Judging a scout run and labelling E3 needs to see ranks, retrieval and extractions
+side by side; JSON from the CLI is too slow to read. **Given up.** It is not the Phase 4 Nuxt app and
+won't grow into it: no writes, no auth, single-threaded, no scouting from the page.

@@ -183,6 +183,15 @@ RETURN n.entity_id AS entity_id, n.canonical_name AS name, count(DISTINCT p) AS 
 ORDER BY papers DESC, name LIMIT $top
 """
 
+# Every paper -> entity edge inside a topic, for drawing the topic graph (one row per distinct edge).
+TOPIC_ENTITY_EDGES = """
+MATCH (:Topic {topic_id: $topic_id})-[:INCLUDES]->(p:Paper)
+      -[r:PROPOSES|USES_METHOD|EVALUATES_ON|ADDRESSES|REPORTS]->(n)
+RETURN DISTINCT p.paper_id AS paper_id, type(r) AS rel, labels(n)[0] AS label,
+       n.entity_id AS entity_id, n.canonical_name AS name
+LIMIT $cap
+"""
+
 WRITE_STATEMENTS = (
     UPSERT_PROPOSES,
     UPSERT_USES_METHOD,
@@ -363,6 +372,11 @@ def paper_entities(repo, paper_id: str) -> dict:
         "results": _read(repo, PAPER_RESULTS, paper_id=paper_id),
         "limitations": _read(repo, PAPER_LIMITATIONS, paper_id=paper_id),
     }
+
+
+def topic_entity_edges(repo, topic_id: str, cap: int = 2000) -> list[dict]:
+    """Paper -> Method/Dataset/Task/Metric edges among a topic's papers, capped."""
+    return _read(repo, TOPIC_ENTITY_EDGES, topic_id=topic_id, cap=int(cap))
 
 
 def topic_entities(repo, topic_id: str, top: int = 20) -> dict:

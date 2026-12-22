@@ -67,7 +67,8 @@ well enough, take the list from a recent survey's related-work section.
 
 ### 1.2 Look at the full ranked list, with how each paper got in
 
-Claude's summary groups the papers, but you need every paper in rank order. Put your topic id in this
+The quickest view is the inspector: run `uv run lacuna ui` and open the **Ranked papers** tab.
+Without it: Claude's summary groups the papers, but you need every paper in rank order. Put your topic id in this
 query (it is printed by scout and named in Claude's summary):
 
 ```bash
